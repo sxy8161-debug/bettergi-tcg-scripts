@@ -3,6 +3,26 @@ const assert=require("node:assert/strict"),{load}=require("./runtime.cjs");
 const clone=value=>JSON.parse(JSON.stringify(value));
 module.exports=async function(test){
   const id="input";
+  await test(id+": reroll hands off during the action banner on Issue #6",async()=>{
+    const {Host,T}=load("raiden");
+    for(const boardAt of [null,27]){
+      const h=new Host({}),memory=T.freshMemory();
+      let sample=-3,confirms=0;
+      h.trace=()=>{};h.clickAt=()=>{};
+      h.clickButton=async()=>{confirms++;};
+      h.readRollDice=async()=>({items:T.diceOrder.map((element,i)=>({element,x:620+i,y:403}))});
+      h.phase=()=>{
+        const attempt=sample++;
+        if(attempt<=0)return {phase:"roll",turn:"none"};
+        if(attempt===boardAt)return {phase:"board",turn:"user"};
+        return {phase:attempt<(boardAt===null?26:25)?"unknown":"transition",turn:"none"};
+      };
+      const next=await h.roll(memory);
+      assert.equal(next.phase,"transition");
+      assert.equal(memory.round,1);
+      assert.equal(confirms,1);
+    }
+  });
   await test(id+": end round confirms after the popup animation and before its expiry",async()=>{
     for(const mode of ["popup","already-open","delayed-handoff","pick-during-popup","cancel"]){
       let now=0,phaseReads=0,phase={phase:"board",turn:"user"};const clicks=[];

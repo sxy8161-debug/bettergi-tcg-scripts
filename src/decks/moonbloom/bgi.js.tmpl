@@ -208,7 +208,15 @@
       this.trace("card-probe-completed",{reads,fanRetained:!!this.preparedHandInput});
       return after;
     }
-    boardExtrasIn(){return {choiceReceipt:this.choiceReceipt};}
+    /* @include src/shared/support.inc.js#bgi-host.supportSlotsIn */
+    boardExtrasIn(f,phase){
+      const extras={choiceReceipt:this.choiceReceipt};
+      if(phase.turn==="user"){
+        const {count,slots}=this.supportSlotsIn(f,false);
+        extras.supportCounts={count,maxCount:slots.filter(slot=>slot.present!==false).length};
+      }
+      return extras;
+    }
     skillFeeIn(f,a){
       const roi=a.skill==="Q"?[1780,1010,36,35]:a.skill==="E"?[1698,1010,36,35]:null;
       return roi?number(this.numericAt(f,this.roi("bottom", roi),4)):null;
@@ -221,7 +229,7 @@
           options.every((o,i)=>i===0||o.point[0]-options[i-1].point[0]>200),
         kind=ids.length===2&&ids.every(id=>["sanctify","disperse"].includes(id))?"sand":
         ids.length===2&&ids.every(id=>["overgrow","amrita"].includes(id))?"bloom":
-        ids.length===4&&ids.every(id=>T.byId[id]?.type==="choice-option")?"adventure":
+        [4,5].includes(ids.length)&&ids.every(id=>T.byId[id]?.type==="choice-option")?"adventure":
         ids.length===3&&ids.every(id=>T.byId[id]?.type==="technique")||
           meditation&&ids.some(Boolean)&&options.every(o=>o.id||o.inspected)?"meditation":"unknown";
       const inspectable=meditation&&options.some(o=>!o.id&&!o.inspected);
@@ -233,6 +241,12 @@
             if(session.kind==="bloom")memory.bloomResolved=true;
             if(session.kind==="sand")memory.branch=T.fact(session.id,"native-choice-exit");
             if(session.kind==="adventure"){
+              const pending=this.confirmationSession,plan=pending?.plan;
+              // New adventure locations can add cards; the other hand cards keep their order.
+              if(plan?.action.id==="adventure"&&session.origin===pending.key){
+                plan.retainedHand=plan.before.hand.filter((_,i)=>i!==plan.action.index);
+                plan.retainedHandOrder=true;
+              }
               if(memory.adventureMap)memory.supports=memory.supports.filter(id=>id!==memory.adventureMap);
               memory.adventureMap=session.id;memory.supports.push(session.id);
             }
@@ -299,14 +313,20 @@
     adoptObservedState(state,reason){super.adoptObservedState(state,reason);this.expectedDice=null;this.gamblerBudget=null;}
     async confirm(a,before,m=T.freshMemory()){
       const after=await super.confirm(combatConfirmation(a,before),before,m),
-        lumenDraw=m.supports.includes("lumen")&&!m.lumenUsed&&m.lumenCards===2,
-        replaced=["sand","upgrade","meditation","razor"].includes(a.id)&&after.hand?.length>=before.hand.length,
+        lumenDraw=m.supports.includes("lumen")&&!m.lumenUsed&&m.lumenCards===2;
+      if(!after.confirmed||after.handRead!=="full"||lumenDraw)return after;
+      if(a.id==="adventure"&&after.handContinuation?.retainedHandOrder){
+        // Adventure replaces itself with the weapon-pair draw. Pillars also gives a collectible on entry.
+        const finalCount=Math.min(10,before.hand.length+(after.choiceReceipt.id==="pillars"?1:0));
+        if(after.hand.length>=finalCount&&(T.bag(after.hand)[a.id]||0)<T.bag(before.hand)[a.id])
+          return {...after,handRefreshRequired:false,handContinuation:null};
+      }
+      const replaced=["sand","upgrade","meditation","razor"].includes(a.id)&&after.hand.length>=before.hand.length,
         enemyOnly=a.id==="sand"&&after.choiceReceipt?.kind==="sand"&&after.choiceReceipt.id==="disperse";
       // These effects replace the source with a completed one-card result (or
       // leave only its removal). Unlike draw-two/kernel effects, an equal native
       // count is already the finished hand, not grounds to scan it once more.
-      if(after.confirmed&&after.handRead==="full"&&!lumenDraw&&(replaced||enemyOnly))
-        return {...after,handRefreshRequired:false};
+      if(replaced||enemyOnly)return {...after,handRefreshRequired:false};
       return after;
     }
     async forcedActionProof(a,before){return super.forcedActionProof(combatConfirmation(a,before),before);}

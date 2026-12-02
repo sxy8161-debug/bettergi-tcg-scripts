@@ -58,6 +58,7 @@
     ["tower","自体自身之塔",{},"choice-option",0],
     ["tonatiuh","天蛇船",{},"choice-option",0],
     ["chasm","层岩巨渊",{},"choice-option",0],
+    ["pillars","千柱之殿",{},"choice-option",0],
     ["reforge","重铸圣剑",{any:4},"heal",0]
   ].map(([id,name,cost,type,copies])=>({id,name,cost,type,copies}));
   // Names/costs are independently transcribed card rules, not game-state facts.
@@ -76,6 +77,6 @@
   };
   const byId = Object.fromEntries(cards.map(c=>[c.id,c]));
   const initialNames = new Set(cards.filter(c=>c.copies>0).map(c=>c.name));
-  root.TCGMoonCatalog={roster,cards,techniques,shareCode:"JUBC+WwQJGGQBn0YB6HQipcdG7GR27khIeLSHkMjDoKwOOskJHJSR0UlD+IgXvQRDyAA"};
+  root.TCGMoonCatalog={roster,cards,techniques,shareCode:"JECS+WwQJWFABn0YB6HQipcdG7GR27khIeLSHkMjDoKwOOskJHJSR0UlD+IgXvQRDyAA"};
   if(typeof module!=="undefined"&&module.exports)module.exports=root.TCGMoonCatalog;
 })(globalThis);

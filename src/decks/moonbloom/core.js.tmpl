@@ -112,6 +112,12 @@
     return fee(c.cost,n,h.attachments?.empowered===true);
   }
   const cardInputCost = (s,a,m) => cardCost(s,a,m);
+  function availableSupportSlots(s,m) {
+    const {count=0,maxCount=4}=s.supportCounts||{};
+    // Only ambiguous slots can be resolved by the remembered supports.
+    const occupied=Math.min(maxCount,Math.max(count,m.supports.length));
+    return (m.bloomResolved?4:3)-occupied;
+  }
   function cardContextError(s,a,m) {
     const c=byId[a.id],h=s.hand[a.index];
     if(!c || h?.id!==a.id || !handCardKnown(h))return "卡牌身份未核实";
@@ -127,7 +133,7 @@
     if(a.id==="calx" && (s.characters[s.active].energy>=team[s.active].maxEnergy ||
       !s.characters.some((c,i)=>i!==s.active && alive(c) && c.energy>0)))return "白垩充能条件不满足";
     if((c.type==="support" || c.type==="adventure"&&!m.adventureMap) &&
-      m.supports.length>=(m.bloomResolved?4:3))return "支援空位未证明，不盲目进入替换页";
+      availableSupportSlots(s,m)<=0)return "支援区没有可用空位";
     return null;
   }
   function cardInputError(s,a,m) {
@@ -661,6 +667,11 @@
     }
     const triggers=a.type==="card"?cardTriggers(s.hand[a.index],m):null;
     commit(mem,a,s,next);
+    if(next.supportCounts){
+      const added=mem.supports.length-m.supports.length;
+      next.supportCounts.count=Math.max(0,next.supportCounts.count+added);
+      next.supportCounts.maxCount=Math.min(4,Math.max(0,(next.supportCounts.maxCount??4)+added));
+    }
     // Carry only deterministic changes of already observed cards. Random draws,
     // choices, reduction targets and returned colours stop the prefix below.
     next.hand=next.hand.map(h=>{
@@ -692,7 +703,7 @@
     drawPaymentMatches,
     refusalCost:(s,m,a)=>a.type==="card"?cardCost(s,a,m):a.type==="skill"?skillCost(a.who,a.skill,m,s):null,
     removedOne,boardKey,actionKey,fact,payment,
-    cardCost,cardInputCost,cardContextError,cardInputError,cardLegal,skillCost,skillLegal,legalState,freshMemory,nextRound,
+    cardCost,cardInputCost,cardContextError,cardInputError,cardLegal,availableSupportSlots,skillCost,skillLegal,legalState,freshMemory,nextRound,
     seeds,nonInitial,currentCost,attachedCost,attachedCostAtLeast,cardFactsKnown,cardProbeKey,hasReduction,realAction,characterTarget,cardTriggers,attachmentKinds,knownAttachmentKinds,reaction,damageEstimate,openingSetting,openingContext,
     openingPlan,rerollPlan,rerollCounter,OpeningFlow,freshActionBoard,replacement,survivorIntent,intent,noteBoard,
     rejectAction,deferUncertain,handPlan,handVariantProof,verify,verifyResynchronized,commit,removalEffect,emptyHandEffect,

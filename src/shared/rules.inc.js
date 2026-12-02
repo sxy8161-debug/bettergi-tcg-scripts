@@ -297,7 +297,7 @@ const known = n => Number.isInteger(n) && n >= 0;
 // @fragment tcg-rules.norm
 const norm = (t) =>
     String(t || "")
-      .replace(/[\s:：·!！。，,（）()「」『』【】\[\]“”"‘’']/g, "")
+      .replace(/[\s:：·・!！。，,（）()「」『』【】\[\]“”"‘’']/g, "")
       .replace(/迴/g, "回");
 // @endfragment tcg-rules.norm
 

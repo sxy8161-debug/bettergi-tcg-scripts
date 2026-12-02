@@ -138,7 +138,7 @@
   }
   function itemScore(s,m,a,left,paid,refund) {
     if(m.supports.includes(a.id))return 0;
-    const empty=(m.bloomResolved?4:3)-m.supports.length;
+    const empty=T.availableSupportSlots(s,m);
     // Leave a support slot for the guide's bloom engine, not a low-payoff item.
     if(empty===1&&s.hand.some(h=>h.id==="overgrow")&&!m.supports.includes("overgrow"))return 0;
     const conversion=refund>paid?40+(refund-paid)*3:0;
@@ -195,8 +195,8 @@
         score=o.id==="overgrow"?50:heal?55:10;reason=o.id==="overgrow"?"维持水草反应与后续核来源":"两张后续牌可触发增血时保活";
       }else if(T.byId[o.id]?.type==="choice-option"){
         const wounded=view.characters.filter(T.alive).some(c=>c.hp<=4),room=view.hand.length<=7;
-        score={tonatiuh:45,chenyu:wounded&&room?50:30,tower:view.characters.filter(T.alive).every(c=>c.hp>4)?20:-20,chasm:5}[o.id];
-        reason={tonatiuh:"改善实际骰色并逐步过牌",chenyu:"预留两张茶露空间，后续冒险与结末治疗",tower:"承受入场穿透换长期返骰",chasm:"随机事件扩大未适配范围，优先确定资源"}[o.id];
+        score={tonatiuh:45,chenyu:wounded&&room?50:30,tower:view.characters.filter(T.alive).every(c=>c.hp>4)?20:-20,chasm:5,pillars:0}[o.id];
+        reason={tonatiuh:"改善实际骰色并逐步过牌",chenyu:"预留两张茶露空间，后续冒险与结末治疗",tower:"承受入场穿透换长期返骰",chasm:"随机事件扩大未适配范围，优先确定资源",pillars:"优先选择可直接支持草水接力的地点"}[o.id];
       }else if(T.techniques[o.id]){
         // This forecast ranks a choice only. It is never installed as hand evidence.
         // When kernels need sleepy, evaluate equipment AFTER that discount is consumed.
@@ -493,7 +493,7 @@
         if(certain<2&&certain+missing.length>=2)
           missing.sort((a,b)=>T.size(T.byId[b.id].cost)-T.size(T.byId[a.id].cost))
             .some(h=>add(h,"attachment-cost",owner));
-      }else if(owner.id==="seedbox"&&(m.bloomResolved?4:3)-m.supports.length>=2){
+      }else if(owner.id==="seedbox"&&T.availableSupportSlots(s,m)>=2){
         remaining.some(h=>T.byId[h.id]?.type==="support"&&T.attachedCost(h)===null&&add(h,"attachment-cost",owner));
       }else if(owner.id==="lens"){
         remaining.some(h=>["weapon","artifact"].includes(T.byId[h.id]?.type)&&m.played.includes(T.byId[h.id].name)&&add(h,"payment",owner));

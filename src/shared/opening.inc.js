@@ -452,26 +452,21 @@ async roll(memory, { allowInitialPick = false } = {}) {
       this.trace("reroll-plan", plan);
       if (this.phase().phase !== "roll") throw new Error("重投确认前已离开投骰页");
       await this.clickButton("确定");
-      let stable = 0,
-        lastKey = "",
-        last = null;
+      let lastKey = "", last = null;
       for (let attempt = 0; attempt < 30; attempt++) {
         last = this.phase();
-        const accepted =
-          !!last.result ||
-          (last.phase === "board" && ["user", "enemy"].includes(last.turn)) ||
-          (mayPick && last.phase === "pick");
         const key = JSON.stringify([last.phase, last.turn, last.result]);
-        stable = accepted ? (key === lastKey ? stable + 1 : 1) : 0;
         if (key !== lastKey)
           this.trace("roll-wait", { attempt, phase: last.phase, turn: last.turn });
         lastKey = key;
-        if (stable >= 2) break;
         if (last.phase === "opening" || (last.phase === "pick" && !mayPick))
           throw new Error("重投确认后出现意外页面：" + last.phase);
-        if (attempt < 29) await sleep(500);
+        // The action banner proves the reroll has ended. The main loop reads
+        // the board again before sending any further input.
+        if (last.result || ["transition", "board", "pick"].includes(last.phase)) break;
+        if (attempt === 29) throw new Error("重投后未观察到下一阶段；最后页面 " + last.phase);
+        await sleep(500);
       }
-      if (stable < 2) throw new Error("重投确认未生效；最后页面 " + last.phase);
       TCG.nextRound(memory);
       const nextCount = this.handCache === null ? null : Math.min(10, this.handCache.length + 2);
       this.invalidateHand("new-round-draw-order-unknown");

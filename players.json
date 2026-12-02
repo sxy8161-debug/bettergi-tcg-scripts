@@ -1,5 +1,5 @@
 {
-  "sharedRevision": "2.1.1",
+  "sharedRevision": "2.1.4",
   "package": {
     "packageId": "TCGPlayerSuite",
     "title": "七圣召唤全自动打牌（实时计算临场变招）",
@@ -42,7 +42,9 @@
       "coreModules": [
         "catalog.js"
       ],
-      "extraAssets": []
+      "extraAssets": [
+        "ailin/support-rim"
+      ]
     },
     "mozailu": {
       "title": "莫娜早柚迪卢克",

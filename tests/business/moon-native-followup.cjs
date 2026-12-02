@@ -17,6 +17,78 @@ function replay(data=native){
   return {T,h,b,s,a,m,inputs:()=>inputs};
 }
 module.exports=async function(test){
+  await test("Moonbloom completes the five-location Adventure choice from Issue #4",async()=>{
+    const {T,Host}=load("moonbloom"),h=new Host({}),m=T.freshMemory();
+    const names=["层岩巨渊","天蛇船","沉玉谷","自体自身之塔","千柱之殿"];
+    const clicks=[];
+    h.frame=read=>read({});
+    h.ocr=()=>"挑选卡牌 请选择一张卡牌";
+    h.ocrRows=()=>names.map((text,i)=>({text,x:365+i*280,y:783,w:72,h:20}));
+    h.phase=()=>clicks.length===2?{phase:"board",turn:"user"}:h.choiceIn({});
+    h.phaseIn=h.phase;
+    h.nativeHandCountIn=()=>3;
+    h.matches=()=>[{x:925,y:890,w:70,h:50}];
+    h.clickAt=(x,y)=>clicks.push([x,y]);
+    h.trace=()=>{};
+    assert.equal(h.choiceIn({}).options[4].id,"pillars");
+    await h.resolveChoice(board(T),m);
+    assert.deepEqual(clicks,[[681,593],[960,915]]);
+    assert.equal(m.adventureMap,"tonatiuh");
+    assert.equal(h.choiceReceipt.kind,"adventure");
+  });
+  await test("Moonbloom plays Gleam from slot 6 with the middle dot read in slot01",async()=>{
+    const {T,Host}=load("moonbloom"),h=new Host({}),m=T.freshMemory(),
+      s=board(T,["seed","overgrow","gambler","transformer","lumen","gleam"]),
+      a={type:"card",id:"gleam",index:5,target:null};
+    s.hand[5].currentCost=0;
+    const drags=[],titles=[];
+    h.frame=fn=>fn({});h.phase=h.phaseIn=()=>({phase:"board",turn:"user"});
+    h.ocr=()=>"月兆・满辉";h.numericAt=()=>"月兆・满辉";
+    h.selectedCardCostIn=()=>0;h.ocrRows=()=>[{text:"事件牌"}];
+    h.trace=(event,data)=>{if(event==="title-read")titles.push(data);};
+    h.prepareHandInput=async()=>({count:6,stableReads:2,source:"native-badge"});
+    h.handPoints=()=>[594,813,1035,1235,1436,1637];h.clickAt=h.moveTo=()=>{};
+    h.drag=async(...points)=>drags.push(points);h.cardConfirm=async()=>{};
+    await h.inputHand(a,s,m);
+    assert.equal(titles[0].reads.length,1);
+    assert.equal(drags.length,1);assert.equal(h.consumptionReceipt.inputSent,true);
+  });
+  await test("Moonbloom uses current support capacity for real and projected plays",()=>{
+    const {T,Host}=load("moonbloom"),h=new Host({}),m=T.freshMemory(),
+      s=board(T,["canopy"]),phase={phase:"board",turn:"user"};
+    const action={type:"card",id:"canopy",index:0,target:null};
+    s.hand[0].currentCost=0;
+    let digit="1",digitReads=0;
+    h.numericAt=()=>{digitReads++;return digit;};
+    h.matches=(_f,asset)=>asset==="ailin/support-rim"?[{x:260}]:[];
+    Object.assign(s,h.boardExtrasIn({},phase));
+    assert.equal(s.supportCounts.count,4);
+    assert.equal(T.cardLegal(s,action,m),false);
+    digit=null;
+    assert.ok(h.boardsMatch(s,{...s,...h.boardExtrasIn({},phase)},"execution",{type:"switch",target:1}));
+    assert.equal(digitReads,0);
+    h.matches=(_f,asset,region)=>asset==="ailin/support-rim"&&(region.rect[0]===248||region.rect[1]===585)?[{x:260}]:[];
+    Object.assign(s,h.boardExtrasIn({},phase));
+    assert.equal(s.supportCounts.count,3);
+    assert.equal(T.cardLegal(s,action,m),false,"reserve a slot for bloom");
+    m.bloomResolved=true;
+    m.supports=["canopy","nre","fan"];
+    h.onChoiceExit({kind:"adventure",id:"tonatiuh"},m);
+    T.noteBoard(m,s);
+    assert.equal(T.cardLegal(s,action,m),true);
+    const two=board(T,["canopy","canopy"]);
+    two.hand.forEach(card=>{card.currentCost=0;});
+    Object.assign(two,h.boardExtrasIn({},phase));
+    m.supports=["fan","nre"];
+    const next=T.projectResources(two,m,action);
+    assert.equal(T.cardLegal(next.state,action,next.memory),false,"the first projected support took the last slot");
+    assert.equal(T.cardLegal(two,action,m),true);
+    h.matches=(_f,asset,region)=>asset!=="ailin/support-rim"?[]:region.rect[0]===248&&region.rect[1]===585?
+      [{x:250},{x:267}]:region.rect[1]===585?[{x:415}]:[];
+    Object.assign(s,h.boardExtrasIn({},phase));
+    m.supports=["fan","nre","canopy","tonatiuh"];
+    assert.equal(T.availableSupportSlots(s,m),2,"two visibly vacant slots survive an ambiguous rim elsewhere");
+  });
   await test("a source-bound Countdown redraw confirms with its known Research basic-die refund and commits once",async()=>{
     // Slot04,2026-10-26T16:48:33.063Z:7 dice pay3,4 convert to Omni,
     // Research returns one Hydro, and a new copy of Countdown3 is drawn.
